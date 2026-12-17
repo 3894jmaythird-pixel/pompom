@@ -600,7 +600,7 @@
           }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
+          this.ctx.resume().catch(() => {});
         }
       }
 
@@ -720,6 +720,82 @@
       }
     }
 
+    /**
+     * スマホブラウザ向けに Audio 要素をユーザー操作時にアンロックして再利用するプレイヤー
+     */
+    class MobileVoicePlayer {
+      constructor(basePath) {
+        this.basePath = basePath;
+        this.audio = document.createElement('audio');
+        this.audio.playsInline = true;
+        this.audio.preload = 'auto';
+        this.unlocked = false;
+        this.onEndedCb = null;
+        this.onErrorCb = null;
+
+        // 最小限の無音WAV（Data URI）でスマホのメディア再生権限を解除する
+        this.silentWav =
+          'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+        this.audio.addEventListener('ended', () => {
+          if (this.onEndedCb) this.onEndedCb();
+        });
+
+        this.audio.addEventListener('error', () => {
+          if (this.onErrorCb) this.onErrorCb();
+        });
+      }
+
+      unlock() {
+        if (this.unlocked) return;
+        this.unlocked = true;
+        const prevSrc = this.audio.src;
+        this.audio.muted = true;
+        this.audio.src = this.silentWav;
+        const p = this.audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            this.audio.pause();
+            this.audio.currentTime = 0;
+            this.audio.muted = false;
+            if (prevSrc) this.audio.src = prevSrc;
+          }).catch(() => {
+            this.audio.muted = false;
+            // 失敗時は次回操作で再試行できるようフラグを戻す
+            this.unlocked = false;
+          });
+        } else {
+          this.audio.muted = false;
+        }
+      }
+
+      stop() {
+        this.onEndedCb = null;
+        this.onErrorCb = null;
+        try {
+          this.audio.pause();
+          this.audio.currentTime = 0;
+        } catch (_) {}
+      }
+
+      playFile(file, { onEnded, onError } = {}) {
+        this.stop();
+        this.onEndedCb = onEnded || null;
+        this.onErrorCb = onError || null;
+
+        this.audio.muted = false;
+        this.audio.src = this.basePath + file;
+        this.audio.currentTime = 0;
+
+        const playPromise = this.audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.catch(() => {
+            if (this.onErrorCb) this.onErrorCb();
+          });
+        }
+      }
+    }
+
     class Spring {
       constructor(stiffness = 180, damping = 12) {
         this.value = 0;
@@ -811,8 +887,9 @@
     const SLEEPY_DELAY_MS = 30000;   // 30秒放置でうとうと状態
     const SLEEPING_DELAY_MS = 40000; // 40秒放置で睡眠状態
 
-    // GitHubリポジトリ内の ./voices/ フォルダを参照
+    // GitHubリポジトリ内の ./voices/ フォルダを参照（voice フォルダを使う場合は './voice/' に変更）
     const VOICE_BASE_PATH = './voices/';
+    const voicePlayer = new MobileVoicePlayer(VOICE_BASE_PATH);
 
     const DIALOGUES = {
       pet: [
@@ -877,21 +954,18 @@
       ],
       sleepTalk: [
         { text: 'もう食べられないよ～', file: 'sleep_01.mp3' },
-        { text: 'こではもうふるーつだよ～', file: 'sleep_02.mp3' }
+        { text: 'もうくでーぷだよこでは～', file: 'sleep_02.mp3' }
       ],
       wakeUp: [
         { text: 'わっ、起きてるよぉ', file: 'wake_01.mp3' }
       ]
     };
 
-    let currentVoiceAudio = null;
+    let speechSeq = 0;
 
-    function stopVoice() {
-      if (currentVoiceAudio) {
-        currentVoiceAudio.pause();
-        currentVoiceAudio.currentTime = 0;
-        currentVoiceAudio = null;
-      }
+    function unlockAudioAll() {
+      sound.ensureContext();
+      voicePlayer.unlock();
     }
 
     function pickRandom(arr) {
@@ -899,6 +973,7 @@
     }
 
     function showSpeech(entry, duration = 2600) {
+      const seq = ++speechSeq;
       const text = typeof entry === 'string' ? entry : entry.text;
       const file = typeof entry === 'string' ? '' : entry.file;
 
@@ -906,36 +981,43 @@
       speechBubble.classList.add('visible');
 
       if (bubbleTimer) clearTimeout(bubbleTimer);
-      stopVoice();
+      voicePlayer.stop();
 
-      if (file) {
-        const audio = new Audio(VOICE_BASE_PATH + file);
-        currentVoiceAudio = audio;
-
-        audio.addEventListener('ended', () => {
-          if (currentVoiceAudio !== audio) return;
-          bubbleTimer = setTimeout(() => {
-            speechBubble.classList.remove('visible');
-          }, 600);
-        });
-
-        audio.addEventListener('error', () => {
-          if (currentVoiceAudio !== audio) return;
-          bubbleTimer = setTimeout(() => {
-            speechBubble.classList.remove('visible');
-          }, duration);
-        });
-
-        audio.play().catch(() => {
-          bubbleTimer = setTimeout(() => {
-            speechBubble.classList.remove('visible');
-          }, duration);
-        });
-      } else {
+      const scheduleHide = (delay) => {
+        if (bubbleTimer) clearTimeout(bubbleTimer);
         bubbleTimer = setTimeout(() => {
+          if (seq !== speechSeq) return;
           speechBubble.classList.remove('visible');
-        }, duration);
+        }, delay);
+      };
+
+      if (!file) {
+        scheduleHide(duration);
+        return;
       }
+
+      let settled = false;
+      const finishOnce = (delay) => {
+        if (settled || seq !== speechSeq) return;
+        settled = true;
+        scheduleHide(delay);
+      };
+
+      // 音声が途中で止まったりエラーになったりしても吹き出しが残りっぱなしにならない保険
+      const safetyTimer = setTimeout(() => {
+        finishOnce(Math.max(duration, 3000));
+      }, 10000);
+
+      voicePlayer.playFile(file, {
+        onEnded: () => {
+          clearTimeout(safetyTimer);
+          finishOnce(600);
+        },
+        onError: () => {
+          clearTimeout(safetyTimer);
+          finishOnce(duration);
+        }
+      });
     }
 
     function setExpression(type) {
@@ -1212,7 +1294,7 @@
     svg.addEventListener('pointerdown', (e) => {
       if (isDraggingPudding) return;
       e.preventDefault();
-      sound.ensureContext();
+      unlockAudioAll();
       svg.setPointerCapture(e.pointerId);
 
       const woke = wakeUpFromSleep(false);
@@ -1347,7 +1429,7 @@
       if (!puddingAvailable) return;
       e.preventDefault();
       e.stopPropagation();
-      sound.ensureContext();
+      unlockAudioAll();
 
       if (sleepState !== 'awake') {
         wakeUpFromSleep(false);
