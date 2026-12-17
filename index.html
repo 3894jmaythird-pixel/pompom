@@ -103,6 +103,7 @@
       font-size: clamp(14px, 4vw, 18px);
       font-weight: 700;
       letter-spacing: 0.04em;
+      max-width: 90vw;
       white-space: nowrap;
       box-shadow: 0 5px 12px rgba(84, 50, 43, 0.12);
       opacity: 0;
@@ -810,85 +811,131 @@
     const SLEEPY_DELAY_MS = 30000;   // 30秒放置でうとうと状態
     const SLEEPING_DELAY_MS = 40000; // 40秒放置で睡眠状態
 
+    // GitHubリポジトリ内の ./voices/ フォルダを参照
+    const VOICE_BASE_PATH = './voices/';
+
     const DIALOGUES = {
       pet: [
-        'めんちゃん、ふにゃ〜ってしあわせ〜',
-        'めんちゃん、もっと撫でて〜',
-        'めんちゃんといるとぽかぽかする〜',
-        'そこそこ〜、きもちいいよぉめんちゃん〜',
-        'いっちもーず、ずっと一緒だよ〜'
+        { text: 'めんちゃん、ふにゃ〜ってしあわせ〜', file: 'pet_01.mp3' },
+        { text: 'めんちゃん、もっと撫でて〜', file: 'pet_02.mp3' },
+        { text: 'めんちゃんといるとぽかぽかする〜', file: 'pet_03.mp3' },
+        { text: 'そこそこ〜、きもちいいよぉめんちゃん〜', file: 'pet_04.mp3' },
+        { text: 'いっちもーず、ずっと一緒だよ〜', file: 'pet_05.mp3' }
       ],
       body: [
-        'めんちゃん、えへへ、くすぐったいよ〜',
-        'ぷにぷにする？めんちゃん',
-        'おなかプニプニでしょ〜',
-        'わっ、くすぐった〜い！めんちゃん',
-        'プリン食べたくなっちゃった〜'
+        { text: 'めんちゃん、えへへ、くすぐったいよ〜', file: 'body_01.mp3' },
+        { text: 'ぷにぷにする？めんちゃん', file: 'body_02.mp3' },
+        { text: 'おなかプニプニでしょ〜', file: 'body_03.mp3' },
+        { text: 'わっ、くすぐった〜い！めんちゃん', file: 'body_04.mp3' },
+        { text: 'プリン食べたくなっちゃった〜', file: 'body_05.mp3' }
       ],
       face: [
-        'めんちゃん、ほっぺぷにぷに〜',
-        'えへへ、なになに〜？めんちゃん',
-        'ちかいちかい〜♪',
-        'お鼻つんつん〜'
+        { text: 'めんちゃん、ほっぺぷにぷに〜', file: 'face_01.mp3' },
+        { text: 'えへへ、なになに〜？めんちゃん', file: 'face_02.mp3' },
+        { text: 'ちかいちかい〜♪', file: 'face_03.mp3' },
+        { text: 'お鼻つんつん〜', file: 'face_04.mp3' }
       ],
       beret: [
-        'お帽子かっこいいでしょ！めんちゃん',
-        'チャームポイントだよ〜',
-        'ぽよんっ！お帽子とれちゃう〜',
-        'お気に入りのベレー帽なんだ〜'
+        { text: 'お帽子かっこいいでしょ！めんちゃん', file: 'beret_01.mp3' },
+        { text: 'チャームポイントだよ〜', file: 'beret_02.mp3' },
+        { text: 'ぽよんっ！お帽子とれちゃう〜', file: 'beret_03.mp3' },
+        { text: 'お気に入りのベレー帽なんだ〜', file: 'beret_04.mp3' }
       ],
       ear: [
-        'お耳パタパタ〜',
-        'ぱたぱた〜、飛べそう？めんちゃん',
-        'お耳やわらかいでしょ〜',
-        'くすぐったいよぉ〜めんちゃん'
+        { text: 'お耳パタパタ〜', file: 'ear_01.mp3' },
+        { text: 'ぱたぱた〜、飛べそう？めんちゃん', file: 'ear_02.mp3' },
+        { text: 'お耳やわらかいでしょ〜', file: 'ear_03.mp3' },
+        { text: 'くすぐったいよぉ〜めんちゃん', file: 'ear_04.mp3' }
       ],
       arm: [
-        'こんにちは〜♪めんちゃん',
-        'おててタッチ〜！',
-        'わーい、あそぼ〜！めんちゃん',
-        'ぎゅっぎゅっ〜'
+        { text: 'おはよう♪めんちゃん', file: 'arm_01.mp3' },
+        { text: 'おててタッチ〜！', file: 'arm_02.mp3' },
+        { text: 'わーい、あそぼ〜！めんちゃん', file: 'arm_03.mp3' },
+        { text: 'ぎゅっぎゅっ〜', file: 'arm_04.mp3' }
       ],
       eatPudding: [
-        'わぁ〜！めんちゃん、プリンだぁ！',
-        'もぐもぐ…しあわせ〜♪',
-        'おいしすぎるよぉ〜！',
-        'ほっぺが落ちそうだよぉ〜♪',
-        'だいすきなプリンだぁ〜！'
+        { text: 'わぁ〜！めんちゃん、プリンだぁ！', file: 'eat_01.mp3' },
+        { text: 'もぐもぐ…しあわせ〜♪', file: 'eat_02.mp3' },
+        { text: 'おいしすぎるよぉ〜！', file: 'eat_03.mp3' },
+        { text: 'ほっぺが落ちそうだよぉ〜♪', file: 'eat_04.mp3' },
+        { text: 'だいすきなプリンだぁ〜！', file: 'eat_05.mp3' }
       ],
       monologue: [
-        'めんちゃん、きょうもざんぎょう？',
-        'さかな、ぷりんたべるかなあ',
-        'ぬくちゃんはおいしゃさんなんだよ～',
-        'たぬき、きょうもげんきだな～',
-        'どうしてうりとなつはわい～んてなくの～？',
-        'にっちもーずはきょうもなかよしだよ～',
-        'めんちゃんはほかぺがすきなんだ～',
-        'さかな、ちもにこられてよかったね～',
-        'うりとなつはふたごなんだよ～',
-        'めんちゃんはきのこになったの～？',
-        'おなかすいたな～',
-        'ひかりわすれものしてないか？',
-        'めんちゃんきょうもおしごとがんばってね～'
+        { text: 'めんちゃん、きょうもざんぎょう？', file: 'mono_01.mp3' },
+        { text: 'さかな、ぷりんたべるかなあ', file: 'mono_02.mp3' },
+        { text: 'ぬくちゃんはおいしゃさんなんだよ～', file: 'mono_03.mp3' },
+        { text: 'たぬき、きょうもげんきだな～', file: 'mono_04.mp3' },
+        { text: 'どうしてうりとなつはわい～んてなくの～？', file: 'mono_05.mp3' },
+        { text: 'にっちもーずはきょうもなかよしだよ～', file: 'mono_06.mp3' },
+        { text: 'めんちゃんはほかぺがすきなんだ～', file: 'mono_07.mp3' },
+        { text: 'さかな、ちもにこられてよかったね～', file: 'mono_08.mp3' },
+        { text: 'うりとなつはふたごなんだよ～', file: 'mono_09.mp3' },
+        { text: 'めんちゃんはきのこになったの～？', file: 'mono_10.mp3' },
+        { text: 'おなかすいたな～', file: 'mono_11.mp3' },
+        { text: 'ひかりわすれものしてないか？', file: 'mono_12.mp3' },
+        { text: 'めんちゃんきょうもおしごとがんばってね～', file: 'mono_13.mp3' }
       ],
       sleepTalk: [
-        'もう食べられないよ～',
-        'こではもうふるーつだよ～'
+        { text: 'もう食べられないよ～', file: 'sleep_01.mp3' },
+        { text: 'こではもうふるーつだよ～', file: 'sleep_02.mp3' }
+      ],
+      wakeUp: [
+        { text: 'わっ、起きてるよぉ', file: 'wake_01.mp3' }
       ]
     };
+
+    let currentVoiceAudio = null;
+
+    function stopVoice() {
+      if (currentVoiceAudio) {
+        currentVoiceAudio.pause();
+        currentVoiceAudio.currentTime = 0;
+        currentVoiceAudio = null;
+      }
+    }
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
     }
 
-    function showSpeech(text, duration = 2600) {
+    function showSpeech(entry, duration = 2600) {
+      const text = typeof entry === 'string' ? entry : entry.text;
+      const file = typeof entry === 'string' ? '' : entry.file;
+
       speechBubble.textContent = text;
       speechBubble.classList.add('visible');
 
       if (bubbleTimer) clearTimeout(bubbleTimer);
-      bubbleTimer = setTimeout(() => {
-        speechBubble.classList.remove('visible');
-      }, duration);
+      stopVoice();
+
+      if (file) {
+        const audio = new Audio(VOICE_BASE_PATH + file);
+        currentVoiceAudio = audio;
+
+        audio.addEventListener('ended', () => {
+          if (currentVoiceAudio !== audio) return;
+          bubbleTimer = setTimeout(() => {
+            speechBubble.classList.remove('visible');
+          }, 600);
+        });
+
+        audio.addEventListener('error', () => {
+          if (currentVoiceAudio !== audio) return;
+          bubbleTimer = setTimeout(() => {
+            speechBubble.classList.remove('visible');
+          }, duration);
+        });
+
+        audio.play().catch(() => {
+          bubbleTimer = setTimeout(() => {
+            speechBubble.classList.remove('visible');
+          }, duration);
+        });
+      } else {
+        bubbleTimer = setTimeout(() => {
+          speechBubble.classList.remove('visible');
+        }, duration);
+      }
     }
 
     function setExpression(type) {
@@ -940,7 +987,7 @@
         sound.playWakeUp();
 
         if (!silentWake) {
-          showSpeech('わっ、起きてるよぉ', 2600);
+          showSpeech(pickRandom(DIALOGUES.wakeUp), 2600);
         }
 
         if (happyTimer) clearTimeout(happyTimer);
